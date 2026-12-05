@@ -16,9 +16,11 @@ dependencies = [
     "bm25s>=0.3.16",
     "docling>=2.150.0",
     "fastapi>=0.141.1",
+    "numpy>=2.4.6",
     "psycopg[binary]>=3.3.6",
     "pydantic-settings>=2.15.0",
     "python-multipart>=0.0.32",
+    "sentence-transformers>=6.3.0",
     "sqlalchemy>=2.1.6",
     "uvicorn[standard]>=0.53.0",
 ]

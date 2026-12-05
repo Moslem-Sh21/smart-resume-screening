@@ -8,6 +8,10 @@ services:
       - .env
     ports:
       - "8000:8000"
+    environment:
+      HF_HOME: /model-cache/huggingface
+    volumes:
+      - huggingface_cache:/model-cache/huggingface
 
   db:
     image: postgres:17-alpine
@@ -32,3 +36,4 @@ services:
 
 volumes:
   postgres_data:
+  huggingface_cache:

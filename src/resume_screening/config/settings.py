@@ -28,6 +28,16 @@ class Settings(BaseSettings):
         Path.home() / ".cache" / "docling" / "models"
     )
 
+    embedding_model: str = Field(
+        default="BAAI/bge-m3",
+        min_length=1,
+    )
+    embedding_device: str = "cpu"
+    embedding_batch_size: int = Field(
+        default=8,
+        ge=1,
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
