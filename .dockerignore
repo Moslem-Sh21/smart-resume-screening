@@ -18,3 +18,7 @@ docs
 *.egg-info
 dist
 build
+
+data/
+
+artifacts/

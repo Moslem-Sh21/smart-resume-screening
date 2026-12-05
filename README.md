@@ -363,3 +363,91 @@ evidence relevance labels.
 
 This benchmark will evaluate the production retrieval
 architecture using Recall@K, Precision@K, and MRR.
+
+## BGE-M3 Semantic Retrieval
+
+The project supports dense semantic evidence retrieval
+using the BAAI/bge-m3 embedding model.
+
+### Architecture
+
+- Shared embedding model loaded on demand and cached.
+- Configurable model name, device, and batch size.
+- L2-normalized 1024-dimensional embeddings with BGE-M3.
+- Cosine similarity for requirement-level evidence ranking.
+- Deterministic tie-breaking by evidence ID.
+- Existing retrieval schemas reused.
+
+Production retrieval scores are transformed using
+(cosine_similarity + 1) / 2 to maintain compatibility
+with non-negative retrieval scores.
+
+These scores are not relevance probabilities.
+
+### Configuration
+
+- EMBEDDING_MODEL=BAAI/bge-m3
+- EMBEDDING_DEVICE=cpu
+- EMBEDDING_BATCH_SIZE=8
+
+### External Benchmark Results
+
+| Method | Primary Spearman | Supplementary Spearman |
+| --- | ---: | ---: |
+| Fixed vacancy ranking | 0.4482 | 0.4466 |
+| BM25 | 0.2143 | 0.2138 |
+| BGE-M3 | -0.2768 | -0.2690 |
+| Human agreement | 0.1714 | N/A |
+
+Both retrieval methods use the same benchmark runner,
+dataset, annotation validation, and evaluation protocol.
+
+The primary evaluation contains 28 CVs and 56 valid
+human comparisons.
+
+The supplementary evaluation contains 30 CVs and
+58 valid human comparisons.
+
+BGE-M3 underperformed BM25 and the fixed-ranking baseline.
+
+Token-length analysis confirmed that none of the five
+vacancies or 30 CVs exceeded the model's effective
+8192-token sequence limit.
+
+No model parameters were tuned against the benchmark.
+
+### Reproduce the Experiments
+
+    uv run python -m resume_screening.benchmarks.run_bm25
+    uv run python -m resume_screening.benchmarks.run_dense
+
+### Docker Model Persistence
+
+The API container uses a persistent Hugging Face cache:
+
+    /model-cache/huggingface
+
+The named Docker volume preserves downloaded model
+weights across container recreation.
+
+Real embedding inference was successfully verified
+inside Docker with HF_HUB_OFFLINE=1 after container
+recreation.
+
+Existing HTTP health, version, and matching endpoints
+were also verified.
+
+Semantic retrieval is currently available at the
+service layer and is not yet exposed through an API endpoint.
+
+### Limitations and Future Evaluation
+
+- Whole-document ranking differs from requirement-level
+  evidence retrieval.
+- External benchmark size and annotator agreement limit
+  generalization.
+- Model revision pinning remains future work.
+- A manually annotated requirement-level benchmark is
+  required to evaluate retrieval quality directly.
+- Hybrid retrieval and cross-encoder reranking will be
+  evaluated against that benchmark.
