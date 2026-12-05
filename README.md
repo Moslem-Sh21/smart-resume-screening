@@ -270,3 +270,96 @@ Matthew Shokrolahi
 ## License
 
 A project license will be selected before the first public release.
+
+## BM25 Retrieval and Evaluation
+
+### Requirement-Level Evidence Retrieval
+
+The BM25 retrieval component identifies relevant candidate
+evidence for individual job requirements.
+
+- Retrieval engine: BM25S (Lucene scoring).
+- Corpus: candidate evidence passages.
+- Query: job requirement description.
+- Output: ranked evidence passages with relevance scores.
+- Evaluation metrics: Recall@K, Precision@K, and MRR.
+
+### External Academic Benchmark
+
+The project uses the Vanetik and Kogan (2023)
+vacancy-resume matching dataset as an external benchmark.
+
+Reference:
+https://www.mdpi.com/2078-2489/14/8/468
+
+The benchmark evaluates resume-to-vacancy ranking rather
+than requirement-level evidence retrieval.
+
+#### Evaluation Methodology
+
+- Five vacancies form the BM25 corpus.
+- Each CV is parsed into Markdown using Docling.
+- Each parsed CV is submitted as a single BM25 query.
+- Predicted vacancy rankings are compared against
+  human rankings using Spearman correlation.
+- Invalid human annotations are excluded without
+  modifying the original ground truth.
+- Equal BM25 scores are resolved by vacancy number.
+
+The primary evaluation uses 28 CVs with valid rankings
+from both annotators, resulting in 56 comparisons.
+
+The supplementary evaluation uses all 58 valid
+annotations across 30 CVs.
+
+CVs 9 and 28 are excluded from the primary evaluation
+because their first-annotator rankings are malformed.
+
+#### Benchmark Results
+
+| Method | Primary | Supplementary |
+| --- | ---: | ---: |
+| Random ranking (expected) | 0.0000 | 0.0000 |
+| Fixed vacancy ranking | 0.4482 | 0.4466 |
+| Most frequent BM25 ranking | 0.2696 | 0.2672 |
+| BM25 | 0.2143 | 0.2138 |
+| Human-to-human agreement | 0.1714 | N/A |
+
+All reported scores represent mean Spearman correlation.
+
+#### Findings and Limitations
+
+- BM25 demonstrates weak positive ranking correlation.
+- A fixed vacancy ranking outperforms BM25.
+- Human rankings exhibit systematic vacancy preferences.
+- Human-to-human agreement is relatively low.
+- The most frequent BM25 ranking is a retrospective
+  diagnostic rather than an independent baseline.
+- The small benchmark limits generalization.
+- Human agreement should not be interpreted as a
+  theoretical performance ceiling.
+
+These results are retained as a reference for future
+semantic retrieval, hybrid retrieval, and reranking
+experiments.
+
+#### Reproduce the Benchmark
+
+Place the original dataset under:
+
+    data/external/vanetik-kogan-2023/
+
+Run:
+
+    uv run python -m resume_screening.benchmarks.run_bm25
+
+The raw external dataset is excluded from version control.
+
+### Future Evaluation
+
+A separate requirement-level benchmark will use real
+resumes and job descriptions with manually annotated
+evidence relevance labels.
+
+This benchmark will evaluate the production retrieval
+architecture using Recall@K, Precision@K, and MRR.
