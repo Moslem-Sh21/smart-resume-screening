@@ -15,4 +15,13 @@ __all__ = [
     "CandidateProfile",
     "JobProfile",
     "JobRequirement",
+    "JobRetrievalResult",
+    "RequirementRetrievalResult",
+    "RetrievalHit",
 ]
+
+from resume_screening.schemas.retrieval import (
+    JobRetrievalResult,
+    RequirementRetrievalResult,
+    RetrievalHit,
+)
