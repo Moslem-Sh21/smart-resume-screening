@@ -137,10 +137,10 @@ The project will include:
 - [x] Add PostgreSQL persistence and database migrations
 - [x] Build PDF and DOCX ingestion with Docling
 - [x] Implement structured resume extraction
-- [ ] Implement structured job-description extraction
-- [ ] Build controlled ranking benchmarks and classical baselines
-- [ ] Add BM25 lexical retrieval
-- [ ] Add BGE-M3 semantic retrieval
+- [x] Implement structured job-description extraction
+- [x] Build controlled ranking benchmarks and classical baselines
+- [x] Add BM25 lexical retrieval
+- [x] Add BGE-M3 semantic retrieval
 - [ ] Add hybrid retrieval and BGE reranking
 - [ ] Build requirement-level RAG pipeline
 - [ ] Integrate LLMs for evidence-grounded fit explanations
