@@ -6,7 +6,7 @@ A human-in-the-loop platform for matching technical resumes to job descriptions,
 
 This project is currently under development.
 
-Current focus: structured job-description extraction before moving into ranking, retrieval, RAG, and LLM-based explanation generation.
+Current focus: hybrid evidence retrieval and requirement-level evaluation, followed by cross-encoder reranking.
 
 ## Overview
 
@@ -141,7 +141,8 @@ The project will include:
 - [x] Build controlled ranking benchmarks and classical baselines
 - [x] Add BM25 lexical retrieval
 - [x] Add BGE-M3 semantic retrieval
-- [ ] Add hybrid retrieval and BGE reranking
+- [x] Add hybrid retrieval using RRF
+- [ ] Add BGE cross-encoder reranking
 - [ ] Build requirement-level RAG pipeline
 - [ ] Integrate LLMs for evidence-grounded fit explanations
 - [ ] Evaluate RAG retrieval quality and LLM grounding
@@ -451,3 +452,21 @@ service layer and is not yet exposed through an API endpoint.
   required to evaluate retrieval quality directly.
 - Hybrid retrieval and cross-encoder reranking will be
   evaluated against that benchmark.
+
+## Hybrid Evidence Retrieval (RRF)
+
+The hybrid retriever combines BM25 and BGE-M3 rankings
+using Reciprocal Rank Fusion.
+
+The selected benchmark configuration achieved:
+
+| Test metric | BGE-M3 | Hybrid RRF |
+| --- | ---: | ---: |
+| Precision@1 | 0.5833 | 0.7083 |
+| Recall@3 | 0.7931 | 0.8694 |
+| NDCG@3 | 0.6982 | 0.7836 |
+
+Hybrid retrieval is available at the service layer.
+
+See the [hybrid retrieval evaluation](docs/hybrid_retrieval_evaluation.md)
+for configuration, reproducibility, detailed results and limitations.
