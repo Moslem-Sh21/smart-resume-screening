@@ -6,7 +6,7 @@ A human-in-the-loop platform for matching technical resumes to job descriptions,
 
 This project is currently under development.
 
-Current focus: hybrid evidence retrieval and requirement-level evaluation, followed by cross-encoder reranking.
+Current focus: NLI-based evidence verification and rejection following hybrid retrieval and cross-encoder evaluation.
 
 ## Overview
 
@@ -57,7 +57,9 @@ BGE-M3 semantic retrieval
         ↓
 Hybrid retrieval
         ↓
-BGE reranking
+Optional cross-encoder reranking (MiniLM)
+        ↓
+Evidence verification (planned)
         ↓
 Requirement-level RAG context
         ↓
@@ -89,7 +91,7 @@ The project will include:
 - BM25 lexical retrieval
 - BGE-M3 semantic embeddings
 - Hybrid lexical + semantic retrieval
-- BGE reranking
+- Optional cross-encoder reranking (MiniLM)
 - Requirement-level Retrieval-Augmented Generation (RAG)
 - LLM-based evidence-grounded candidate-fit explanations
 - Multimodal language-model support where visual document evidence is useful
@@ -142,7 +144,8 @@ The project will include:
 - [x] Add BM25 lexical retrieval
 - [x] Add BGE-M3 semantic retrieval
 - [x] Add hybrid retrieval using RRF
-- [ ] Add BGE cross-encoder reranking
+- [x] Add cross-encoder reranking and evaluation
+- [ ] Add NLI-based evidence verification and rejection
 - [ ] Build requirement-level RAG pipeline
 - [ ] Integrate LLMs for evidence-grounded fit explanations
 - [ ] Evaluate RAG retrieval quality and LLM grounding
@@ -470,3 +473,35 @@ Hybrid retrieval is available at the service layer.
 
 See the [hybrid retrieval evaluation](docs/hybrid_retrieval_evaluation.md)
 for configuration, reproducibility, detailed results and limitations.
+
+
+## Cross-Encoder Evidence Reranking
+
+An optional cross-encoder reranking stage jointly scores
+job requirements and retrieved evidence passages.
+
+MiniLM-L6-v2 and Ettin-150M were evaluated on the frozen
+requirement-level benchmark.
+
+The selected MiniLM configuration produced:
+
+| Test metric | Hybrid RRF | Hybrid + MiniLM |
+| --- | ---: | ---: |
+| Precision@1 | 0.7083 | 0.5833 |
+| Recall@3 | 0.8694 | 0.8486 |
+| NDCG@3 | 0.7836 | 0.7411 |
+| Recall@5 | 0.9250 | 0.9250 |
+| Query latency (ms) | 159.14 | 200.69 |
+
+Hybrid RRF remains the preferred retrieval method.
+
+Cross-encoder reranking remains optional because it did
+not improve primary test ranking quality and increased
+computational latency.
+
+Unsupported evidence retrieval motivates the next
+NLI-based evidence verification stage.
+
+See the [cross-encoder evaluation](docs/cross_encoder_reranking.md)
+for implementation details, experimental results,
+reproducibility and limitations.

@@ -38,6 +38,16 @@ class Settings(BaseSettings):
         ge=1,
     )
 
+    reranker_model: str = Field(
+        default="cross-encoder/ms-marco-MiniLM-L6-v2",
+        min_length=1,
+    )
+    reranker_device: str = "cpu"
+    reranker_batch_size: int = Field(
+        default=8,
+        ge=1,
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
