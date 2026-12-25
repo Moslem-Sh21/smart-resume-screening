@@ -6,7 +6,7 @@ A human-in-the-loop platform for matching technical resumes to job descriptions,
 
 This project is currently under development.
 
-Current focus: NLI-based evidence verification and rejection following hybrid retrieval and cross-encoder evaluation.
+Current focus: requirement-level RAG context construction following hybrid retrieval, cross-encoder reranking and NLI verification evaluation.
 
 ## Overview
 
@@ -59,7 +59,7 @@ Hybrid retrieval
         ↓
 Optional cross-encoder reranking (MiniLM)
         ↓
-Evidence verification (planned)
+Optional NLI evidence verification
         ↓
 Requirement-level RAG context
         ↓
@@ -92,6 +92,7 @@ The project will include:
 - BGE-M3 semantic embeddings
 - Hybrid lexical + semantic retrieval
 - Optional cross-encoder reranking (MiniLM)
+- Optional NLI-based evidence verification
 - Requirement-level Retrieval-Augmented Generation (RAG)
 - LLM-based evidence-grounded candidate-fit explanations
 - Multimodal language-model support where visual document evidence is useful
@@ -145,7 +146,7 @@ The project will include:
 - [x] Add BGE-M3 semantic retrieval
 - [x] Add hybrid retrieval using RRF
 - [x] Add cross-encoder reranking and evaluation
-- [ ] Add NLI-based evidence verification and rejection
+- [x] Add NLI-based evidence verification and rejection
 - [ ] Build requirement-level RAG pipeline
 - [ ] Integrate LLMs for evidence-grounded fit explanations
 - [ ] Evaluate RAG retrieval quality and LLM grounding
@@ -499,9 +500,48 @@ Cross-encoder reranking remains optional because it did
 not improve primary test ranking quality and increased
 computational latency.
 
-Unsupported evidence retrieval motivates the next
-NLI-based evidence verification stage.
+Unsupported evidence retrieval motivated the subsequent
+NLI-based evidence verification experiments.
 
 See the [cross-encoder evaluation](docs/cross_encoder_reranking.md)
 for implementation details, experimental results,
 reproducibility and limitations.
+
+## NLI-Based Evidence Verification
+
+An optional Natural Language Inference (NLI) stage
+evaluates whether retrieved resume evidence supports
+an individual job requirement.
+
+Three pretrained NLI models and two input formatting
+strategies were evaluated at 19 entailment thresholds.
+
+The development-selected configuration uses
+DeBERTa-v3-base with contextualized input formatting
+and an entailment threshold of 0.0001.
+
+| Primary test metric | Hybrid RRF | Hybrid + NLI |
+| --- | ---: | ---: |
+| Precision@3 | 0.5000 | 0.5000 |
+| Recall@3 | 0.8694 | 0.8694 |
+| NDCG@3 | 0.7836 | 0.7836 |
+| Unsupported return rate@3 | 1.0000 | 1.0000 |
+| Missed support rate@3 | 0.0417 | 0.0417 |
+| Verification F1 | 0.2235 | 0.2353 |
+| Mean query latency (ms) | 156.65 | 437.55 |
+
+The NLI stage removed 18 unsupported evidence passages
+without removing primary supporting passages from
+the initial retrieved test evidence pool.
+
+Hybrid RRF remains the preferred retrieval method.
+NLI verification remains optional because it did not
+improve the main test retrieval metrics and substantially
+increased query latency.
+
+Evidence rejection must not be interpreted as candidate
+rejection.
+
+See the [NLI evidence verification evaluation](docs/nli_evidence_verification.md)
+for architecture, experimental methodology, detailed
+results, reproducibility and limitations.

@@ -48,6 +48,14 @@ class Settings(BaseSettings):
         ge=1,
     )
 
+    nli_model: str = Field(
+        default="cross-encoder/nli-deberta-v3-small",
+        min_length=1,
+    )
+    nli_device: str = Field(default="cpu", min_length=1)
+    nli_batch_size: int = Field(default=8, ge=1)
+    nli_max_length: int = Field(default=512, ge=8, le=512)
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
