@@ -670,12 +670,17 @@ def test_unknown_requirements_are_excluded_from_average() -> None:
 
     assert result.required_score == 1.0
     assert result.overall_score == 1.0
+    assert result.overall_score_status == "provisional"
+    assert result.required_assessment_coverage == 0.5
+    assert result.unassessed_required_requirement_ids == [
+        "req-job-006",
+    ]
 
     assert result.assessed_requirements == 1
     assert result.unknown_requirements == 1
 
 
-def test_preferred_score_is_used_when_no_required_is_assessable() -> None:
+def test_preferred_score_is_separate_when_required_is_unassessable() -> None:
     from resume_screening.schemas.job import JobProfile
     from resume_screening.services.matcher import (
         match_job,
@@ -715,7 +720,12 @@ def test_preferred_score_is_used_when_no_required_is_assessable() -> None:
 
     assert result.required_score is None
     assert result.preferred_score == 1.0
-    assert result.overall_score == 1.0
+    assert result.overall_score is None
+    assert result.overall_score_status == "unavailable"
+    assert result.required_assessment_coverage == 0.0
+    assert result.unassessed_required_requirement_ids == [
+        "req-job-007",
+    ]
 
     assert result.assessed_requirements == 1
     assert result.unknown_requirements == 1
@@ -1084,7 +1094,13 @@ def test_realistic_candidate_job_match() -> None:
 
     assert result.required_score == 2 / 3
     assert result.preferred_score == 1.0
-    assert result.overall_score is None
+    assert result.overall_score == 2 / 3
+    assert result.overall_score_status == "provisional"
+    assert result.required_assessment_coverage == 0.6
+    assert result.unassessed_required_requirement_ids == [
+        "req-real-002",
+        "req-real-005",
+    ]
 
     assert result.assessed_requirements == 5
     assert result.unknown_requirements == 2

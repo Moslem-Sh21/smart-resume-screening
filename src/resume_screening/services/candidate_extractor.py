@@ -17,6 +17,7 @@ from resume_screening.services.experience_dates import (
     parse_employment_period,
 )
 from resume_screening.services.job_extractor import (
+    SKILL_ALIASES,
     extract_explicit_skills,
 )
 
@@ -228,12 +229,42 @@ def is_experience_header(line: str) -> bool:
     return DATE_RANGE_PATTERN.search(parts[-1]) is not None
 
 
+EMPLOYMENT_CLAUSE_PATTERN = re.compile(
+    r";\s*|(?<=[.!?])\s+"
+    r"|,?\s+(?:but|however|whereas)\s+"
+    r"|\s+(?=without\s+(?:using|working\s+with)\b)",
+    re.IGNORECASE,
+)
+
+EMPLOYMENT_SKILL_ALIAS_PATTERN = "|".join(
+    re.escape(alias)
+    for aliases in SKILL_ALIASES.values()
+    for alias in aliases
+)
+
 NON_AFFIRMATIVE_SKILL_PATTERN = re.compile(
-    r"\b(?:no|not|never|without|lack(?:s|ed|ing)?"
-    r"|unfamiliar|planning|planned|interested in"
-    r"|want(?:s|ed)? to|will|would|hope(?:s)? to"
-    r"|currently learning|learning to use"
-    r"|learning to program|workshop|course|tutorial)\b",
+    r"\b(?:"
+    r"no\s+(?:(?:prior|professional|hands-on)\s+)?"
+    r"(?:experience|knowledge|exposure|familiarity)\b"
+    r"|no\s+(?:(?:prior|professional|hands-on)\s+)?"
+    rf"(?:{EMPLOYMENT_SKILL_ALIAS_PATTERN})\s+experience\b"
+    r"|(?:never|not|did\s+not|have\s+not|has\s+not)\s+"
+    r"(?:use[ds]?|work(?:ed)?\s+with|develop(?:ed)?|"
+    r"implement(?:ed)?|deploy(?:ed)?|learn(?:ed)?|"
+    r"familiar\s+with|experienced\s+with)\b"
+    r"|unfamiliar\s+with\b"
+    r"|lack(?:s|ed|ing)?\s+(?:of\s+)?"
+    r"(?:experience|knowledge|exposure)\b"
+    r"|without\s+(?:using|working\s+with|experience|knowledge)\b"
+    r"|(?:planning|planned|plan|want(?:s|ed)?|hope(?:s|d)?)\s+to\s+"
+    r"(?:learn|use|study|adopt|explore)\b"
+    r"|(?:will|would)\s+(?:learn|use|study|adopt|explore)\b"
+    r"|currently\s+learning\b|learning\s+to\s+(?:use|program)\b"
+    r"|(?:completed|finished|attended|took|enrolled\s+in|"
+    r"participated\s+in)\s+(?:[\w+#.-]+\s+){0,6}"
+    r"(?:courses?|workshops?|tutorials?)"
+    r"(?=\s+(?:in|on|about|at|for|during|last)\b|[.!?]?\s*$)"
+    r")",
     re.IGNORECASE,
 )
 
@@ -255,15 +286,16 @@ def extract_employment_skills(
         if URL_PATTERN.search(source):
             continue
 
-        if NON_AFFIRMATIVE_SKILL_PATTERN.search(source):
-            continue
+        for clause in EMPLOYMENT_CLAUSE_PATTERN.split(source):
+            if NON_AFFIRMATIVE_SKILL_PATTERN.search(clause):
+                continue
 
-        for skill in extract_explicit_skills(source):
-            key = skill.casefold()
+            for skill in extract_explicit_skills(clause):
+                key = skill.casefold()
 
-            if key not in seen:
-                skills.append(skill)
-                seen.add(key)
+                if key not in seen:
+                    skills.append(skill)
+                    seen.add(key)
 
     return skills
 

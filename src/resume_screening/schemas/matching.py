@@ -14,6 +14,13 @@ RequirementMatchStatus = Literal[
     "unknown",
 ]
 
+OverallScoreStatus = Literal[
+    "complete",
+    "provisional",
+    "unavailable",
+]
+
+
 ExperienceDurationScope = Literal[
     "general_employment",
     "skill_specific",
@@ -88,6 +95,18 @@ class JobMatchResult(BaseModel):
         default=None,
         ge=0,
         le=1,
+    )
+
+    overall_score_status: OverallScoreStatus = "unavailable"
+
+    required_assessment_coverage: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+    )
+
+    unassessed_required_requirement_ids: list[str] = Field(
+        default_factory=list
     )
 
     required_score: float | None = Field(

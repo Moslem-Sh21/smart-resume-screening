@@ -12,6 +12,7 @@ from resume_screening.schemas.matching import (
     DegreeLevel,
     ExperienceDurationScope,
     JobMatchResult,
+    OverallScoreStatus,
     RequirementMatch,
     RequirementMatchStatus,
 )
@@ -537,17 +538,33 @@ def match_job(
         preferred_matches
     )
 
-    overall_score = (
-        required_score
-        if required_score is not None
-        else preferred_score
+    unassessed_required_ids = [
+        match.requirement_id
+        for match in required_matches
+        if match.score is None
+    ]
+
+    required_coverage = (
+        (len(required_matches) - len(unassessed_required_ids))
+        / len(required_matches)
+        if required_matches
+        else None
     )
 
-    if any(
-        match.duration_status == "unknown"
-        for match in required_matches
-    ):
-        overall_score = None
+    score_basis = required_matches or preferred_matches
+
+    overall_score = (
+        required_score if required_matches else preferred_score
+    )
+
+    overall_score_status: OverallScoreStatus
+
+    if overall_score is None:
+        overall_score_status = "unavailable"
+    elif any(match.score is None for match in score_basis):
+        overall_score_status = "provisional"
+    else:
+        overall_score_status = "complete"
 
     assessed_requirements = sum(
         match.score is not None
@@ -563,6 +580,9 @@ def match_job(
         candidate_id=candidate.candidate_id,
         job_id=job.job_id,
         overall_score=overall_score,
+        overall_score_status=overall_score_status,
+        required_assessment_coverage=required_coverage,
+        unassessed_required_requirement_ids=unassessed_required_ids,
         required_score=required_score,
         preferred_score=preferred_score,
         assessed_requirements=assessed_requirements,
