@@ -40,3 +40,8 @@ class JobExtractRequest(BaseModel):
 class JobMatchRequest(BaseModel):
     candidate: CandidateProfile
     job: JobProfile
+
+
+class RAGContextRequest(BaseModel):
+    candidate: CandidateProfile
+    job: JobProfile

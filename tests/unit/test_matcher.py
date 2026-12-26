@@ -174,7 +174,7 @@ def test_experience_skills_and_evidence_are_used() -> None:
     ]
 
 
-def test_matches_minimum_years_from_relevant_experiences() -> None:
+def test_undated_roles_do_not_establish_skill_duration() -> None:
     candidate = CandidateProfile(
         candidate_id="candidate-001",
         experiences=[
@@ -211,16 +211,17 @@ def test_matches_minimum_years_from_relevant_experiences() -> None:
         requirement,
     )
 
-    assert result.status == "matched"
-    assert result.score == 1.0
-    assert result.observed_years == 5
+    assert result.status == "unknown"
+    assert result.score is None
+    assert result.observed_years is None
+    assert result.estimated_relevant_employment_years == 3
     assert result.evidence_ids == [
         "ev-001",
         "ev-002",
     ]
 
 
-def test_partial_years_match_when_duration_is_known() -> None:
+def test_role_duration_is_not_confirmed_skill_duration() -> None:
     candidate = CandidateProfile(
         candidate_id="candidate-001",
         experiences=[
@@ -250,9 +251,10 @@ def test_partial_years_match_when_duration_is_known() -> None:
         requirement,
     )
 
-    assert result.status == "partial"
-    assert result.score == 0.6
-    assert result.observed_years == 3
+    assert result.status == "unknown"
+    assert result.score is None
+    assert result.observed_years is None
+    assert result.estimated_relevant_employment_years == 3
 
 
 def test_unknown_duration_is_not_treated_as_zero() -> None:
@@ -292,7 +294,8 @@ def test_unknown_duration_is_not_treated_as_zero() -> None:
 
     assert result.status == "unknown"
     assert result.score is None
-    assert result.observed_years == 3
+    assert result.observed_years is None
+    assert result.estimated_relevant_employment_years == 3
 
 
 def test_irrelevant_experience_years_are_not_counted() -> None:
@@ -330,9 +333,10 @@ def test_irrelevant_experience_years_are_not_counted() -> None:
         requirement,
     )
 
-    assert result.status == "partial"
-    assert result.score == 0.4
-    assert result.observed_years == 2
+    assert result.status == "unknown"
+    assert result.score is None
+    assert result.observed_years is None
+    assert result.estimated_relevant_employment_years == 2
 
 
 def test_missing_year_information_is_unknown() -> None:
@@ -369,7 +373,7 @@ def test_missing_year_information_is_unknown() -> None:
     assert result.observed_years is None
 
 
-def test_combines_skill_and_years_scores() -> None:
+def test_skill_match_does_not_resolve_unknown_duration() -> None:
     candidate = CandidateProfile(
         candidate_id="candidate-001",
         experiences=[
@@ -401,13 +405,14 @@ def test_combines_skill_and_years_scores() -> None:
     )
 
     assert result.status == "partial"
-    assert result.score == 0.8
+    assert result.score is None
     assert result.matched_skills == ["Python"]
-    assert result.observed_years == 3
+    assert result.observed_years is None
+    assert result.estimated_relevant_employment_years == 3
     assert result.evidence_ids == ["ev-001"]
 
 
-def test_unknown_years_do_not_zero_out_skill_match() -> None:
+def test_unknown_years_preserve_matched_skills() -> None:
     candidate = CandidateProfile(
         candidate_id="candidate-001",
         experiences=[
@@ -439,12 +444,12 @@ def test_unknown_years_do_not_zero_out_skill_match() -> None:
     )
 
     assert result.status == "partial"
-    assert result.score == 1.0
+    assert result.score is None
     assert result.matched_skills == ["Python"]
     assert result.observed_years is None
 
 
-def test_combined_match_is_full_when_all_dimensions_match() -> None:
+def test_role_duration_does_not_establish_full_skill_match() -> None:
     candidate = CandidateProfile(
         candidate_id="candidate-001",
         experiences=[
@@ -474,8 +479,9 @@ def test_combined_match_is_full_when_all_dimensions_match() -> None:
         requirement,
     )
 
-    assert result.status == "matched"
-    assert result.score == 1.0
+    assert result.status == "partial"
+    assert result.score is None
+    assert result.estimated_relevant_employment_years == 5
 
 
 def test_skill_only_requirement_uses_skill_score() -> None:
@@ -1076,12 +1082,12 @@ def test_realistic_candidate_job_match() -> None:
     assert result.candidate_id == "candidate-matthew-001"
     assert result.job_id == "job-ai-scientist-001"
 
-    assert result.required_score == 0.75
+    assert result.required_score == 2 / 3
     assert result.preferred_score == 1.0
-    assert result.overall_score == 0.75
+    assert result.overall_score is None
 
-    assert result.assessed_requirements == 6
-    assert result.unknown_requirements == 1
+    assert result.assessed_requirements == 5
+    assert result.unknown_requirements == 2
 
     matches = {
         match.requirement_id: match
@@ -1091,8 +1097,12 @@ def test_realistic_candidate_job_match() -> None:
     assert matches["req-real-001"].status == "matched"
     assert matches["req-real-001"].score == 1.0
 
-    assert matches["req-real-002"].status == "matched"
-    assert matches["req-real-002"].observed_years == 5
+    assert matches["req-real-002"].status == "partial"
+    assert matches["req-real-002"].observed_years is None
+    assert matches["req-real-002"].score is None
+    assert (
+        matches["req-real-002"].estimated_relevant_employment_years == 3
+    )
 
     assert matches["req-real-003"].status == "matched"
     assert (

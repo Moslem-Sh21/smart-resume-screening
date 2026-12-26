@@ -1,14 +1,22 @@
 import re
 
-from resume_screening.schemas.candidate import CandidateProfile
+from resume_screening.schemas.candidate import (
+    CandidateExperience,
+    CandidateProfile,
+)
 from resume_screening.schemas.job import (
     JobProfile,
     JobRequirement,
 )
 from resume_screening.schemas.matching import (
     DegreeLevel,
+    ExperienceDurationScope,
     JobMatchResult,
     RequirementMatch,
+    RequirementMatchStatus,
+)
+from resume_screening.services.experience_duration import (
+    summarize_employment_duration,
 )
 
 
@@ -119,34 +127,64 @@ def match_requirement_skills(
     )
 
 
+GENERAL_EMPLOYMENT_PATTERN = re.compile(
+    r"(?:at least\s+|minimum(?: of)?\s+|a minimum of\s+)?"
+    r"\d+(?:\.\d+)?\s*\+?\s*(?:years?|yrs?)\s+"
+    r"(?:of\s+)?"
+    r"(?:(?:overall|general|total|professional|work|employment)\s+)?"
+    r"experience"
+    r"(?:\s+(?:required|preferred))?[.!]?",
+    re.IGNORECASE,
+)
+
+
+def classify_duration_scope(
+    requirement: JobRequirement,
+) -> ExperienceDurationScope:
+    if requirement.normalized_skills:
+        return "skill_specific"
+
+    if (
+        requirement.category == "experience"
+        and GENERAL_EMPLOYMENT_PATTERN.fullmatch(
+            " ".join(requirement.description.split())
+        )
+    ):
+        return "general_employment"
+
+    return "unspecified"
+
+
 def experience_supports_requirement(
     experience_skills: list[str],
     requirement_skills: list[str],
 ) -> bool:
-    if not requirement_skills:
-        return True
-
-    experience_skill_keys = {
+    experience_keys = {
         normalize_skill_key(skill)
         for skill in experience_skills
     }
 
-    requirement_skill_keys = {
+    requirement_keys = {
         normalize_skill_key(skill)
         for skill in requirement_skills
     }
 
-    return bool(
-        experience_skill_keys
-        & requirement_skill_keys
-    )
+    return requirement_keys.issubset(experience_keys)
 
 
-def collect_relevant_experience_years(
+def collect_duration_experiences(
     candidate: CandidateProfile,
     requirement: JobRequirement,
-) -> tuple[float | None, bool]:
-    relevant_experiences = [
+) -> list[CandidateExperience]:
+    scope = classify_duration_scope(requirement)
+
+    if scope == "general_employment":
+        return list(candidate.experiences)
+
+    if scope == "unspecified":
+        return []
+
+    return [
         experience
         for experience in candidate.experiences
         if experience_supports_requirement(
@@ -155,44 +193,44 @@ def collect_relevant_experience_years(
         )
     ]
 
-    if not relevant_experiences:
-        return None, False
 
-    known_years = [
-        experience.years
-        for experience in relevant_experiences
-        if experience.years is not None
-    ]
+def collect_relevant_experience_years(
+    candidate: CandidateProfile,
+    requirement: JobRequirement,
+) -> tuple[float | None, bool]:
+    if classify_duration_scope(
+        requirement
+    ) != "general_employment":
+        return None, True
 
-    has_unknown_years = any(
-        experience.years is None
-        for experience in relevant_experiences
+    experiences = collect_duration_experiences(
+        candidate,
+        requirement,
     )
 
-    if not known_years:
-        return None, has_unknown_years
+    summary = summarize_employment_duration(experiences)
 
-    return sum(known_years), has_unknown_years
+    return (
+        summary.known_years_lower_bound,
+        summary.has_missing_duration
+        or summary.has_uncertain_overlap,
+    )
 
 
 def collect_experience_evidence_ids(
     candidate: CandidateProfile,
     requirement: JobRequirement,
 ) -> list[str]:
-    evidence_ids: list[str] = []
-
-    for experience in candidate.experiences:
-        if not experience_supports_requirement(
-            experience.skills,
-            requirement.normalized_skills,
-        ):
-            continue
-
-        for evidence_id in experience.evidence_ids:
-            if evidence_id not in evidence_ids:
-                evidence_ids.append(evidence_id)
-
-    return evidence_ids
+    return list(
+        dict.fromkeys(
+            evidence_id
+            for experience in collect_duration_experiences(
+                candidate,
+                requirement,
+            )
+            for evidence_id in experience.evidence_ids
+        )
+    )
 
 
 def match_requirement_years(
@@ -209,55 +247,40 @@ def match_requirement_years(
             status="unknown",
         )
 
-    observed_years, has_unknown_years = (
+    scope = classify_duration_scope(requirement)
+
+    experiences = collect_duration_experiences(
+        candidate,
+        requirement,
+    )
+
+    summary = summarize_employment_duration(experiences)
+
+    estimated_years = summary.known_years_lower_bound
+
+    observed_years, has_uncertainty = (
         collect_relevant_experience_years(
             candidate,
             requirement,
         )
     )
 
-    evidence_ids = collect_experience_evidence_ids(
-        candidate,
-        requirement,
-    )
+    status: RequirementMatchStatus = "unknown"
+    score: float | None = None
 
-    if observed_years is None:
-        return RequirementMatch(
-            requirement_id=requirement.requirement_id,
-            category=requirement.category,
-            importance=requirement.importance,
-            status="unknown",
-            minimum_years=minimum_years,
-            evidence_ids=evidence_ids,
-        )
+    if observed_years is not None:
+        if observed_years >= minimum_years:
+            status = "matched"
+            score = 1.0
 
-    if minimum_years == 0:
-        score = 1.0
-        status = "matched"
+        elif not has_uncertainty:
+            score = observed_years / minimum_years
 
-    elif observed_years >= minimum_years:
-        score = 1.0
-        status = "matched"
-
-    elif has_unknown_years:
-        return RequirementMatch(
-            requirement_id=requirement.requirement_id,
-            category=requirement.category,
-            importance=requirement.importance,
-            status="unknown",
-            minimum_years=minimum_years,
-            observed_years=observed_years,
-            evidence_ids=evidence_ids,
-        )
-
-    else:
-        score = observed_years / minimum_years
-
-        status = (
-            "partial"
-            if observed_years > 0
-            else "not_matched"
-        )
+            status = (
+                "partial"
+                if observed_years > 0
+                else "not_matched"
+            )
 
     return RequirementMatch(
         requirement_id=requirement.requirement_id,
@@ -267,7 +290,13 @@ def match_requirement_years(
         score=score,
         minimum_years=minimum_years,
         observed_years=observed_years,
-        evidence_ids=evidence_ids,
+        estimated_relevant_employment_years=estimated_years,
+        duration_scope=scope,
+        duration_status=status,
+        evidence_ids=collect_experience_evidence_ids(
+            candidate,
+            requirement,
+        ),
     )
 
 
@@ -373,6 +402,18 @@ def match_requirement(
         else:
             status = "partial"
 
+    if years_result is not None and years_result.score is None:
+        score = None
+
+        status = (
+            "partial"
+            if any(
+                result.score is not None and result.score > 0
+                for result in assessed_results
+            )
+            else "unknown"
+        )
+
     skill_evidence = (
         skill_result.evidence_ids
         if skill_result is not None
@@ -409,6 +450,21 @@ def match_requirement(
         minimum_years=requirement.minimum_years,
         observed_years=(
             years_result.observed_years
+            if years_result is not None
+            else None
+        ),
+        estimated_relevant_employment_years=(
+            years_result.estimated_relevant_employment_years
+            if years_result is not None
+            else None
+        ),
+        duration_scope=(
+            years_result.duration_scope
+            if years_result is not None
+            else None
+        ),
+        duration_status=(
+            years_result.duration_status
             if years_result is not None
             else None
         ),
@@ -486,6 +542,12 @@ def match_job(
         if required_score is not None
         else preferred_score
     )
+
+    if any(
+        match.duration_status == "unknown"
+        for match in required_matches
+    ):
+        overall_score = None
 
     assessed_requirements = sum(
         match.score is not None

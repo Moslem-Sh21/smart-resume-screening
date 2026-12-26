@@ -101,6 +101,9 @@ def chunk_candidate_evidence(
     candidate_id: str,
     text: str,
     max_words: int = 60,
+    *,
+    section: str = "unstructured",
+    start_index: int = 1,
 ) -> list[CandidateEvidence]:
     if not candidate_id.strip():
         raise ValueError(
@@ -111,6 +114,12 @@ def chunk_candidate_evidence(
         raise ValueError(
             "max_words must be at least 1."
         )
+
+    if not section.strip():
+        raise ValueError("section must not be empty.")
+
+    if start_index < 1:
+        raise ValueError("start_index must be positive.")
 
     paragraphs = split_into_paragraphs(text)
 
@@ -131,11 +140,11 @@ def chunk_candidate_evidence(
                 index,
                 passage,
             ),
-            section="unstructured",
+            section=section,
             text=passage,
         )
         for index, passage in enumerate(
             passages,
-            start=1,
+            start=start_index,
         )
     ]
