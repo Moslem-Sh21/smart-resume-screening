@@ -589,3 +589,37 @@ LLM explanation generation remains future work.
 See the [RAG context evaluation](docs/rag_context_evaluation.md)
 for implementation details, evaluation methodology,
 reproducibility, results and limitations.
+
+## Matching Score Interpretation
+
+Matching scores are calculated from assessable requirements.
+
+The overall score uses required requirements when they exist.
+For jobs containing only preferred requirements, preferred
+requirements form the scoring basis.
+
+The matching response includes:
+
+- `overall_score_status`: complete, provisional or unavailable.
+- `required_assessment_coverage`: proportion of required
+  requirements with an assessable score.
+- `unassessed_required_requirement_ids`: required requirements
+  that remain unassessed and require further review.
+
+A provisional score represents assessed requirements only.
+When no required requirement is assessable, the overall score
+remains unavailable and any preferred score is reported separately.
+
+Unknown skill-specific experience duration is not treated as
+zero experience or confirmed experience. Employment duration
+and relevant employment estimates do not establish exact
+skill-specific duration.
+
+Provisional scores must not be treated as equivalent to complete
+scores without considering assessment coverage.
+
+Employment skill extraction uses phrase-based rules to reduce
+incorrect exclusion of affirmative technical skill mentions.
+These rules do not establish general semantic evidence validity.
+
+All matching results are intended to support human review.

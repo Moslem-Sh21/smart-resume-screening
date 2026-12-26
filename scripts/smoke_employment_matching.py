@@ -21,6 +21,18 @@ def build_resume() -> bytes:
         "Developed Python APIs using FastAPI.",
         style="List Bullet",
     )
+    document.add_paragraph(
+        "Built Python services with no downtime on Kubernetes.",
+        style="List Bullet",
+    )
+    document.add_paragraph(
+        "Built a course recommendation system using PyTorch.",
+        style="List Bullet",
+    )
+    document.add_paragraph(
+        "No experience with AWS.",
+        style="List Bullet",
+    )
 
     document.add_paragraph(
         "Data Engineer | Company B | Jan 2022 - Jan 2025"
@@ -79,7 +91,10 @@ def main() -> None:
         assert second["years"] == 3.0
 
         assert set(first["skills"]) == {
-            "Python", "FastAPI",
+            "Python",
+            "FastAPI",
+            "Kubernetes",
+            "PyTorch",
         }
 
         assert set(second["skills"]) == {
@@ -212,7 +227,22 @@ def main() -> None:
         )
         assert combined_match["score"] is None
 
-        assert result["overall_score"] is None
+        assert result["overall_score"] == (1.0 + 5 / 6) / 2
+        assert result["overall_score_status"] == "provisional"
+        assert result["required_assessment_coverage"] == 0.5
+
+        assert set(
+            result["unassessed_required_requirement_ids"]
+        ) == {
+            requirement_ids["5 years of Python experience."],
+            requirement_ids["3 years of Python and AWS experience."],
+        }
+
+        print("Score status:", result["overall_score_status"])
+        print(
+            "Required assessment coverage:",
+            result["required_assessment_coverage"],
+        )
         assert result["assessed_requirements"] == 2
         assert result["unknown_requirements"] == 2
 
