@@ -14,6 +14,13 @@ RequirementMatchStatus = Literal[
     "unknown",
 ]
 
+ExperienceDurationScope = Literal[
+    "general_employment",
+    "skill_specific",
+    "unspecified",
+]
+
+
 DegreeLevel = Literal[
     "diploma",
     "associate",
@@ -55,8 +62,15 @@ class RequirementMatch(BaseModel):
     observed_years: float | None = Field(
         default=None,
         ge=0,
-        le=60,
     )
+
+    estimated_relevant_employment_years: float | None = Field(
+        default=None,
+        ge=0,
+    )
+
+    duration_scope: ExperienceDurationScope | None = None
+    duration_status: RequirementMatchStatus | None = None
 
     required_degree_level: DegreeLevel | None = None
     observed_degree_level: DegreeLevel | None = None

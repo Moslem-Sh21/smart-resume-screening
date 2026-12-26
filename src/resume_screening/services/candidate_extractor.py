@@ -1,12 +1,23 @@
 import html
 import re
 from collections import defaultdict
+from datetime import date
 
 from resume_screening.schemas import (
     CandidateEducation,
     CandidateExperience,
     CandidateIdentity,
     CandidateProfile,
+)
+from resume_screening.schemas.evidence import CandidateEvidence
+from resume_screening.services.evidence_chunker import (
+    chunk_candidate_evidence,
+)
+from resume_screening.services.experience_dates import (
+    parse_employment_period,
+)
+from resume_screening.services.job_extractor import (
+    extract_explicit_skills,
 )
 
 MARKDOWN_HEADING_PATTERN = re.compile(r"^#{1,6}\s+(.+?)\s*$")
@@ -217,51 +228,141 @@ def is_experience_header(line: str) -> bool:
     return DATE_RANGE_PATTERN.search(parts[-1]) is not None
 
 
+NON_AFFIRMATIVE_SKILL_PATTERN = re.compile(
+    r"\b(?:no|not|never|without|lack(?:s|ed|ing)?"
+    r"|unfamiliar|planning|planned|interested in"
+    r"|want(?:s|ed)? to|will|would|hope(?:s)? to"
+    r"|currently learning|learning to use"
+    r"|learning to program|workshop|course|tutorial)\b",
+    re.IGNORECASE,
+)
+
+
+def extract_employment_skills(
+    title: str,
+    highlights: list[str],
+) -> list[str]:
+    skills: list[str] = []
+    seen: set[str] = set()
+
+    for source in [title, *highlights]:
+        if EMAIL_PATTERN.search(source):
+            continue
+
+        if PHONE_PATTERN.search(source):
+            continue
+
+        if URL_PATTERN.search(source):
+            continue
+
+        if NON_AFFIRMATIVE_SKILL_PATTERN.search(source):
+            continue
+
+        for skill in extract_explicit_skills(source):
+            key = skill.casefold()
+
+            if key not in seen:
+                skills.append(skill)
+                seen.add(key)
+
+    return skills
+
+
+def split_employment_blocks(
+    experience_section: str,
+) -> list[tuple[bool, str]]:
+    blocks: list[tuple[bool, str]] = []
+    current_lines: list[str] = []
+    assigned = False
+
+    for line in experience_section.splitlines():
+        cleaned = clean_experience_line(line)
+
+        recognized = (
+            is_experience_header(line)
+            and bool(cleaned.split("|")[0].strip())
+        )
+
+        ambiguous = (
+            not cleaned.startswith(("-", "*", "•"))
+            and (
+                MARKDOWN_HEADING_PATTERN.match(
+                    line.strip()
+                ) is not None
+                or cleaned.count("|") >= 2
+            )
+        )
+
+        if recognized or ambiguous:
+            if any(item.strip() for item in current_lines):
+                blocks.append(
+                    (assigned, "\n".join(current_lines).strip())
+                )
+
+            current_lines = []
+            assigned = recognized
+
+        current_lines.append(line)
+
+    if any(item.strip() for item in current_lines):
+        blocks.append(
+            (assigned, "\n".join(current_lines).strip())
+        )
+
+    return blocks
+
+
 def extract_experiences(
     experience_section: str,
+    *,
+    as_of: date | None = None,
 ) -> list[CandidateExperience]:
     experiences: list[CandidateExperience] = []
 
-    current_experience: CandidateExperience | None = None
-
-    for line in experience_section.splitlines():
-        stripped_line = line.strip()
-
-        if not stripped_line:
+    for assigned, block in split_employment_blocks(
+        experience_section
+    ):
+        if not assigned:
             continue
 
-        if is_experience_header(stripped_line):
-            if current_experience is not None:
-                experiences.append(current_experience)
+        lines = block.splitlines()
 
-            cleaned_header = clean_experience_line(stripped_line)
+        header = clean_experience_line(lines[0])
 
-            parts = [
-                part.strip()
-                for part in cleaned_header.split("|")
-            ]
+        parts = [
+            part.strip()
+            for part in header.split("|")
+        ]
 
-            current_experience = CandidateExperience(
+        highlights: list[str] = []
+
+        for line in lines[1:]:
+            stripped = line.strip()
+
+            if stripped.startswith(("- ", "* ", "• ")):
+                highlight = html.unescape(
+                    stripped[2:].strip()
+                )
+
+                if highlight:
+                    highlights.append(highlight)
+
+        experiences.append(
+            CandidateExperience(
                 title=parts[0],
                 company=parts[1] or None,
                 date_range=parts[-1],
+                employment_period=parse_employment_period(
+                    parts[-1],
+                    as_of=as_of,
+                ),
+                highlights=highlights,
+                skills=extract_employment_skills(
+                    parts[0],
+                    highlights,
+                ),
             )
-
-            continue
-
-        if current_experience is None:
-            continue
-
-        if stripped_line.startswith(("- ", "* ", "• ")):
-            highlight = stripped_line[2:].strip()
-
-            if highlight:
-                current_experience.highlights.append(
-                    html.unescape(highlight)
-                )
-
-    if current_experience is not None:
-        experiences.append(current_experience)
+        )
 
     return experiences
 
@@ -427,9 +528,114 @@ def extract_certifications(
     return certifications
 
 
+EVIDENCE_SECTIONS = frozenset({
+    "skills",
+    "experience",
+    "education",
+    "certifications",
+    "other",
+})
+
+
+def filter_resume_evidence_text(
+    source_text: str,
+    identity: CandidateIdentity,
+) -> str:
+    retained_lines: list[str] = []
+
+    for line in source_text.splitlines():
+        decoded = html.unescape(line)
+
+        if EMAIL_PATTERN.search(decoded):
+            continue
+
+        if PHONE_PATTERN.search(decoded):
+            continue
+
+        if any(
+            link in decoded
+            for link in identity.links
+            if link
+        ):
+            continue
+
+        if (
+            identity.name
+            and normalize_heading(
+                clean_experience_line(decoded)
+            ) == normalize_heading(identity.name)
+        ):
+            continue
+
+        retained_lines.append(line)
+
+    return "\n".join(retained_lines)
+
+
+def extract_resume_evidence(
+    candidate_id: str,
+    sections: dict[str, str],
+    identity: CandidateIdentity,
+    *,
+    experiences: list[CandidateExperience] | None = None,
+) -> list[CandidateEvidence]:
+    evidence: list[CandidateEvidence] = []
+    experience_index = 0
+
+    for section, source_text in sections.items():
+        if section not in EVIDENCE_SECTIONS:
+            continue
+
+        blocks = (
+            split_employment_blocks(source_text)
+            if section == "experience"
+            else [(False, source_text)]
+        )
+
+        for assigned, block in blocks:
+            filtered_text = filter_resume_evidence_text(
+                block,
+                identity,
+            )
+
+            block_evidence = chunk_candidate_evidence(
+                candidate_id=candidate_id,
+                text=filtered_text,
+                section=section,
+                start_index=len(evidence) + 1,
+            )
+
+            evidence.extend(block_evidence)
+
+            if assigned and experiences is not None:
+                if experience_index >= len(experiences):
+                    raise ValueError(
+                        "Employment evidence association mismatch."
+                    )
+
+                experiences[experience_index].evidence_ids = [
+                    item.evidence_id
+                    for item in block_evidence
+                ]
+
+                experience_index += 1
+
+    if (
+        experiences is not None
+        and experience_index != len(experiences)
+    ):
+        raise ValueError(
+            "Employment evidence association mismatch."
+        )
+
+    return evidence
+
+
 def extract_candidate_profile(
     candidate_id: str,
     markdown: str,
+    *,
+    as_of: date | None = None,
 ) -> CandidateProfile:
     sections = split_resume_sections(markdown)
 
@@ -439,15 +645,28 @@ def extract_candidate_profile(
         or ""
     )
 
+    identity = extract_candidate_identity(identity_source)
+
+    experiences = extract_experiences(
+        sections.get("experience", ""),
+        as_of=as_of,
+    )
+
+    evidence = extract_resume_evidence(
+        candidate_id,
+        sections,
+        identity,
+        experiences=experiences,
+    )
+
     return CandidateProfile(
         candidate_id=candidate_id,
-        identity=extract_candidate_identity(identity_source),
+        identity=identity,
+        evidence=evidence,
         skills=extract_skills(
             sections.get("skills", "")
         ),
-        experiences=extract_experiences(
-            sections.get("experience", "")
-        ),
+        experiences=experiences,
         education=extract_education(
             sections.get("education", "")
         ),
