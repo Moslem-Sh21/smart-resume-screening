@@ -6,7 +6,7 @@ A human-in-the-loop platform for matching technical resumes to job descriptions,
 
 This project is currently under development.
 
-Current focus: requirement-level RAG context construction following hybrid retrieval, cross-encoder reranking and NLI verification evaluation.
+Current focus: LLM-based evidence-grounded fit explanations following requirement-level RAG context construction.
 
 ## Overview
 
@@ -147,7 +147,7 @@ The project will include:
 - [x] Add hybrid retrieval using RRF
 - [x] Add cross-encoder reranking and evaluation
 - [x] Add NLI-based evidence verification and rejection
-- [ ] Build requirement-level RAG pipeline
+- [x] Build requirement-level RAG context construction
 - [ ] Integrate LLMs for evidence-grounded fit explanations
 - [ ] Evaluate RAG retrieval quality and LLM grounding
 - [ ] Add fairness and robustness evaluations
@@ -545,3 +545,47 @@ rejection.
 See the [NLI evidence verification evaluation](docs/nli_evidence_verification.md)
 for architecture, experimental methodology, detailed
 results, reproducibility and limitations.
+
+## Requirement-Level RAG Context Construction
+
+The RAG context construction layer prepares structured,
+traceable evidence for individual job requirements.
+
+The implementation supports:
+
+- Hybrid RRF evidence retrieval.
+- Duplicate evidence removal.
+- Configurable character budgets.
+- Whole-passage evidence selection.
+- Original evidence and source metadata preservation.
+- Requirement-level and job-level context construction.
+- Structured JSON formatting.
+- Evidence citation resolution.
+- Explicit empty-context handling.
+
+The development-selected character budget was 768.
+
+| Primary test metric | Unlimited | Budget 768 |
+| --- | ---: | ---: |
+| Supporting evidence retention | 1.0000 | 0.7750 |
+| Precision@3 | 0.5000 | 0.4167 |
+| Recall@3 | 0.8694 | 0.7444 |
+| NDCG@3 | 0.7836 | 0.7245 |
+| Missed support rate@3 | 0.0417 | 0.0833 |
+| Mean evidence characters | 964.28 | 653.60 |
+| Context size reduction | 0.00% | 32.22% |
+
+The selected budget reduced evidence size but failed
+the predefined test support-retention and recall criteria.
+
+The existing 1000-character builder default remains
+provisional and has not been validated on the test split.
+
+Hybrid RRF remains the preferred retrieval method.
+
+Context construction is available at the service layer.
+LLM explanation generation remains future work.
+
+See the [RAG context evaluation](docs/rag_context_evaluation.md)
+for implementation details, evaluation methodology,
+reproducibility, results and limitations.
