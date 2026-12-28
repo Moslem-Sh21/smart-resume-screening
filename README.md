@@ -6,7 +6,7 @@ A human-in-the-loop platform for matching technical resumes to job descriptions,
 
 This project is currently under development.
 
-Current focus: LLM-based evidence-grounded fit explanations following requirement-level RAG context construction.
+Current focus: broader RAG retrieval quality and LLM grounding evaluation following integration of evidence-grounded fit explanations.
 
 ## Overview
 
@@ -148,7 +148,7 @@ The project will include:
 - [x] Add cross-encoder reranking and evaluation
 - [x] Add NLI-based evidence verification and rejection
 - [x] Build requirement-level RAG context construction
-- [ ] Integrate LLMs for evidence-grounded fit explanations
+- [x] Integrate LLMs for evidence-grounded fit explanations
 - [ ] Evaluate RAG retrieval quality and LLM grounding
 - [ ] Add fairness and robustness evaluations
 - [ ] Deploy to AWS
@@ -274,7 +274,11 @@ Matthew Shokrolahi
 
 ## License
 
-A project license will be selected before the first public release.
+This project's original source code is licensed under the [MIT License](LICENSE).
+
+Third-party models, datasets, libraries and external services remain subject to their respective licenses and terms.
+
+The license does not provide access to the author's API credentials or paid service accounts. Users are responsible for their own provider credentials and usage charges.
 
 ## BM25 Retrieval and Evaluation
 
@@ -583,8 +587,8 @@ provisional and has not been validated on the test split.
 
 Hybrid RRF remains the preferred retrieval method.
 
-Context construction is available at the service layer.
-LLM explanation generation remains future work.
+Context construction is available at the service layer and through the `/rag/context` API.
+Grounded LLM explanations are available through `/rag/explain`.
 
 See the [RAG context evaluation](docs/rag_context_evaluation.md)
 for implementation details, evaluation methodology,
@@ -623,3 +627,84 @@ incorrect exclusion of affirmative technical skill mentions.
 These rules do not establish general semantic evidence validity.
 
 All matching results are intended to support human review.
+
+## LLM-Based Evidence-Grounded Explanations
+
+The explanation layer decomposes job requirements,
+retrieves evidence with Hybrid RRF, assesses evidence
+relationships with an LLM, validates citations and
+deterministically aggregates requirement assessments.
+
+| Synthetic benchmark metric | OpenAI + RAG | Gemini + RAG |
+| --- | ---: | ---: |
+| Requirement accuracy | 1.0000 | 1.0000 |
+| Condition accuracy | 1.0000 | 1.0000 |
+| Supporting evidence F1 | 1.0000 | 1.0000 |
+| Contradicting evidence F1 | 1.0000 | 1.0000 |
+| Related evidence F1 | 0.5000 | 0.7692 |
+| Mean inference latency (s) | 2.7292 | 6.9307 |
+| Estimated assessment cost (USD) | 0.070438 | 0.285357 |
+
+Hybrid RRF reduced mean evidence size by 66.21 percent
+while retaining all annotated supporting and contradicting
+evidence in the synthetic benchmark.
+
+OpenAI remains the preferred experimental explanation
+provider based on observed accuracy, latency and cost.
+
+The benchmark contains only 20 synthetic cases.
+These results do not establish production-level accuracy.
+
+LLM explanations do not modify deterministic matching
+scores and are intended for human review.
+
+See the [LLM grounded explanation evaluation](docs/llm_grounded_explanations.md)
+for implementation details, experimental methodology,
+reproducibility, results and limitations.
+
+## API Credential Security
+
+This repository is public, but paid provider credentials
+are private.
+
+The application uses a bring-your-own-key architecture.
+
+- LLM processing is disabled by default.
+- Users must obtain and pay for their own API credentials.
+- The explanation endpoint requires a caller-supplied key.
+- The HTTP provider never falls back to an environment key.
+- Docker Compose clears provider API key environment values
+  inside the API container.
+- The default Docker deployment is bound to localhost.
+- Automated tests use mocked LLM providers.
+- Private environment files and local experiment outputs
+  are excluded from version control.
+
+### Local LLM Usage
+
+For a trusted local installation, explicitly set
+`LLM_PROVIDER=openai` to enable explanation processing.
+
+Send requests to `POST /rag/explain` using the
+`X-OpenAI-API-Key` header and the
+`external_processing_authorized` acknowledgement.
+
+Keep credentials in your own private environment and
+never include real keys in source code or request examples.
+
+To validate the disabled configuration without paid calls:
+
+    uv run python -m scripts.smoke_llm_explanations
+
+The synthetic end-to-end smoke test requires an enabled
+local API and explicit paid execution:
+
+    uv run python -m scripts.smoke_llm_explanations --execute
+
+The current API is intended for trusted local development.
+Public hosting requires additional authentication,
+rate limiting, HTTPS, privacy controls and operational
+security.
+
+Real resume data must not be transmitted to an external
+provider without appropriate authorization.
