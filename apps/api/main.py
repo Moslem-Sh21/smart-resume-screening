@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI
 
 from apps.api.exception_handlers import invalid_file_exception_handler
+from apps.api.routers.explanations import router as explanations_router
 from apps.api.routers.health import router as health_router
 from apps.api.routers.jobs import router as jobs_router
 from apps.api.routers.matching import router as matching_router
@@ -38,6 +39,7 @@ app.include_router(health_router)
 app.include_router(jobs_router)
 app.include_router(matching_router)
 app.include_router(rag_router)
+app.include_router(explanations_router)
 app.include_router(system_router)
 app.include_router(resumes_router)
 

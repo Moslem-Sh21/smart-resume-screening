@@ -56,6 +56,36 @@ class Settings(BaseSettings):
     nli_batch_size: int = Field(default=8, ge=1)
     nli_max_length: int = Field(default=512, ge=8, le=512)
 
+    llm_provider: Literal[
+        "disabled", "openai", "gemini"
+    ] = "disabled"
+
+    llm_openai_model: str = Field(
+        default="gpt-6.2-sol",
+        min_length=1,
+    )
+
+    llm_gemini_model: str = Field(
+        default="gemini-4-neon",
+        min_length=1,
+    )
+
+    llm_reasoning_effort: Literal[
+        "low", "medium", "high"
+    ] = "medium"
+
+    llm_max_output_tokens: int = Field(
+        default=4096,
+        ge=256,
+        le=16384,
+    )
+
+    llm_timeout_seconds: int = Field(
+        default=120,
+        ge=1,
+        le=600,
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
